@@ -1,8 +1,10 @@
 import {
     type CreateUserWithEmailAndPasswordInputType,
     GenerateUserTokenPayloadType,
+    SignInUserWithEmailAndPasswordInputType,
     createUserWithEmailAndPasswordInput,
-    generateUserTokenPayload
+    generateUserTokenPayload,
+    signInUserWithEmailAndPassword,
 } from "./model";
 import { db, eq } from '@repo/database';
 import { usersTable } from "@repo/database/models/user";
@@ -23,6 +25,10 @@ class UserService {
         return { token };
     }
 
+    private async generateHash(salt: string, password: string) { 
+        return createHmac('sha256', salt).update(password).digest('hex');
+    }
+
     public async createUserWithEmailAndPassword(payload: CreateUserWithEmailAndPasswordInputType) {
         const { fullName, email, password } = await createUserWithEmailAndPasswordInput.parseAsync(payload);
 
@@ -34,7 +40,7 @@ class UserService {
 
         // Calculate the salt and hash the password
         const salt = randomBytes(16).toString('hex');
-        const hash = createHmac('sha256', salt).update(password).digest('hex');
+        const hash = await this.generateHash(salt, password);
 
         // Create user in DB
         const userInsertResult = await db.insert(usersTable).values({ email, fullName, password: hash, salt }).returning({
@@ -51,6 +57,28 @@ class UserService {
             id: userId,
             token
         }
+    }
+
+    public async signInUserWithEmailAndPassword(payload: SignInUserWithEmailAndPasswordInputType) { 
+        const { email, password } = await signInUserWithEmailAndPassword.parseAsync(payload);
+
+        const existingUser = await this.getUserByEmail(email);
+        if (!existingUser) { 
+            throw new Error(`User with email: ${email} does not exist!`);
+        }
+
+        if (!existingUser.password || !existingUser.salt) { 
+            throw new Error(`Invalid Authentication method`);
+        }
+
+        const hash = await this.generateHash(existingUser.salt, password);
+        if (hash !== existingUser.password) { 
+            throw new Error(`Invalid Email or password!`);
+        }
+
+        const { token } = await this.generateUserToken({ id: existingUser.id });
+
+        return { id: existingUser.id, token };
     }
 }
 
