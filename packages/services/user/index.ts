@@ -29,6 +29,15 @@ class UserService {
         return createHmac('sha256', salt).update(password).digest('hex');
     }
 
+    private async verifyUserToken(token: string): Promise<GenerateUserTokenPayloadType> { 
+        try {
+            const verificationResult = JWT.verify(token, env.JWT_SECRET) as GenerateUserTokenPayloadType;
+            return verificationResult;
+        } catch (error) {
+            throw new Error(`Invalid Token!`);
+        }
+    }
+
     public async createUserWithEmailAndPassword(payload: CreateUserWithEmailAndPasswordInputType) {
         const { fullName, email, password } = await createUserWithEmailAndPasswordInput.parseAsync(payload);
 
@@ -79,6 +88,27 @@ class UserService {
         const { token } = await this.generateUserToken({ id: existingUser.id });
 
         return { id: existingUser.id, token };
+    }
+
+    public async getUserInfoById(id: string) { 
+        const user = await db.select({
+            id: usersTable.id,
+            email: usersTable.email,
+            fullName: usersTable.fullName,
+            profileImageUrl: usersTable.profileImageUrl
+        }).from(usersTable).where(eq(usersTable.id, id));
+
+        if (!user || user.length === 0) { 
+            throw new Error(`User with ID ${id} does not exist!`);
+        }
+
+        return user[0]!;
+    }
+
+    public async verifyAndDecodeUserToken(token: string) { 
+        const { id } = await this.verifyUserToken(token);
+        const userInfo = await this.getUserInfoById(id);
+        return { ...userInfo };
     }
 }
 

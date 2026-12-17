@@ -1,13 +1,15 @@
 import { userService } from "../../services";
-import { publicProcedure, router } from "../../trpc";
+import { publicProcedure, router, authenticatedProcedure } from "../../trpc";
 import { generatePath } from "../../utils/path-generator";
 import {
   createUserWithEmailAndPasswordInputModel,
   createUserWithEmailAndPasswordOutputModel,
   signInUserWithEmailAndPasswordInputModel,
-  signInUserWithEmailAndPasswordOutputModel
+  signInUserWithEmailAndPasswordOutputModel,
+  getLoggedInUserInfoInputModel,
+  getLoggedInUserInfoOutputModel,
 } from "./model";
-import { setAuthenticationCookie } from "../../utils/cookie";
+import { getAuthenticationCookie, setAuthenticationCookie } from "../../utils/cookie";
 
 const TAGS = ["Authentication"];
 const getPath = generatePath("/authentication");
@@ -49,15 +51,40 @@ export const authRouter = router({
     })
     .input(signInUserWithEmailAndPasswordInputModel)
     .output(signInUserWithEmailAndPasswordOutputModel)
-    .mutation(async ({ input, ctx }) => { 
+    .mutation(async ({ input, ctx }) => {
       const { email, password } = input;
 
       const { id, token } = await userService.signInUserWithEmailAndPassword({
-        email, password
+        email,
+        password,
       });
 
       setAuthenticationCookie(ctx, token);
 
       return { id };
+    }),
+
+  getLoggedInUserInfo: authenticatedProcedure
+    .meta({
+      openapi: {
+        method: "POST",
+        path: getPath("/getLoggedInUserInfo"),
+        tags: TAGS,
+        protect: true,
+      },
+    })
+    .input(getLoggedInUserInfoInputModel)
+    .output(getLoggedInUserInfoOutputModel)
+    .query(async ({ ctx }) => {
+      const { id, email, fullName, profileImageUrl } = await userService.getUserInfoById(
+        ctx.user.id,
+      );
+
+      return {
+        id,
+        email,
+        fullName,
+        profileImageUrl,
+      };
     }),
 });

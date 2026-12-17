@@ -36,16 +36,40 @@ export const useSignIn = () => {
         isIdle,
         isSuccess,
         status,
-    } = trpc.auth.signInUserWithEmailAndPassword.useMutation();
+    } = trpc.auth.signInUserWithEmailAndPassword.useMutation({
+        onSuccess: async () => {
+            await utils.auth.getLoggedInUserInfo.invalidate();
+        },
+    });
 
-  return {
-    signInUserWithEmailAndPasswordAsync,
-    signInUserWithEmailAndPassword,
-    error,
-    failureCount,
-    isError,
-    isIdle,
-    isSuccess,
-    status,
-  };
+    return {
+        signInUserWithEmailAndPasswordAsync,
+        signInUserWithEmailAndPassword,
+        error,
+        failureCount,
+        isError,
+        isIdle,
+        isSuccess,
+        status,
+    };
+};
+
+export const useUser = () => {
+    const {
+        data: user,
+        error,
+        isFetched,
+        isFetching,
+        isLoading,
+        status,
+    } = trpc.auth.getLoggedInUserInfo.useQuery();
+
+    return {
+        user,
+        error,
+        isFetched,
+        isFetching,
+        isLoading,
+        status,
+    };
 };

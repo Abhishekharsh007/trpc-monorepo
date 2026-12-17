@@ -46,13 +46,16 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"form">
 
   const onSubmit: SubmitHandler<SignupFormValues> = async (values) => {
     console.log(values);
+
     const { id } = await createUserWithEmailAndPasswordAsync({
       email: values.email,
       fullName: values.name,
       password: values.password,
     });
+
     console.log(`User created with ID=${id}`);
-    // router.replace("/dashboard");  
+    
+    router.replace("/dashboard");  
   };
 
   return (
